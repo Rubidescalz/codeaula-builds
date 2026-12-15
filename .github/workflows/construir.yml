@@ -1,0 +1,138 @@
+name: Compilar proyecto a WebAssembly
+
+# CodeAula llama a este workflow (desde /api/build) cuando un proyecto necesita
+# compilarse para la web: juegos C/C++ (raylib, SDL), Pygame o paquetes web (.zip).
+on:
+  workflow_dispatch:
+    inputs:
+      project_id:
+        description: "Id del proyecto de CodeAula"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: compilar-${{ inputs.project_id }}
+  cancel-in-progress: true
+
+env:
+  PROJECT_ID: ${{ inputs.project_id }}
+  EMSDK_VERSION: "3.1.74"
+  RAYLIB_VERSION: "5.5"
+  PYGBAG_VERSION: "0.9.2"
+
+jobs:
+  # 1) Descarga el código del proyecto. Es la única etapa que ve la clave de Supabase.
+  descargar:
+    name: 1 · Descargar el proyecto
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tipo: ${{ steps.dl.outputs.tipo }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validar id
+        run: echo "$PROJECT_ID" | grep -Eq '^[0-9a-fA-F-]{36}$' || { echo "Id de proyecto no válido"; exit 1; }
+      - id: dl
+        name: Descargar código y archivos
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: node scripts/descargar.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fuentes
+          path: fuentes/
+          retention-days: 1
+          include-hidden-files: true
+
+  # 2) Compila. No recibe ninguna clave: el código de los estudiantes no puede leerlas.
+  compilar:
+    name: 2 · Compilar a WebAssembly
+    needs: descargar
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: fuentes
+          path: fuentes
+      - name: Instalar Emscripten
+        if: needs.descargar.outputs.tipo == 'cpp'
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: ${{ env.EMSDK_VERSION }}
+          actions-cache-folder: emsdk-cache
+      - name: Recordar raylib compilado
+        if: needs.descargar.outputs.tipo == 'cpp'
+        uses: actions/cache@v4
+        with:
+          path: raylib-web
+          key: raylib-${{ env.RAYLIB_VERSION }}-emsdk-${{ env.EMSDK_VERSION }}
+      - name: Instalar Python y pygbag
+        if: needs.descargar.outputs.tipo == 'pygame'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar pygbag
+        if: needs.descargar.outputs.tipo == 'pygame'
+        run: pip install "pygbag==${PYGBAG_VERSION}"
+      - name: Compilar
+        shell: bash
+        run: |
+          set -o pipefail
+          bash scripts/compilar.sh "${{ needs.descargar.outputs.tipo }}" 2>&1 | tee compilacion.log
+      - name: Guardar registro
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: registro
+          path: compilacion.log
+          retention-days: 3
+      - uses: actions/upload-artifact@v4
+        with:
+          name: salida
+          path: salida/
+          retention-days: 1
+          include-hidden-files: true
+
+  # 3) Publica en GitHub Pages y avisa a CodeAula (listo o error).
+  publicar:
+    name: 3 · Publicar y avisar a CodeAula
+    needs: [descargar, compilar]
+    if: always() && needs.descargar.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: registro
+          path: .
+      - uses: actions/download-artifact@v4
+        if: needs.compilar.result == 'success'
+        with:
+          name: salida
+          path: salida
+      - name: Publicar en GitHub Pages (rama gh-pages)
+        if: needs.compilar.result == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/publicar.sh
+      - name: Avisar a CodeAula
+        if: always()
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          PAGES_URL: ${{ vars.PAGES_URL }}
+          RESULTADO: ${{ needs.compilar.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/estado.mjs
