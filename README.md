@@ -8,6 +8,7 @@ Este repositorio compila los proyectos de CodeAula que necesitan convertirse par
 | **C / C++ con SDL2** (y SDL_image, SDL_ttf, SDL_mixer) | Emscripten |
 | **Python con Pygame** | pygbag |
 | **Juego ya exportado** (.zip con `index.html`: Unity WebGL, Godot Web, Blazor…) | Se publica tal cual |
+| **App web con Node** (.zip con `package.json`: React, Vite, Next.js, con Supabase o Firebase) | `npm install` + build (Vite, Create React App, Next.js con exportación estática u otro script `build`), con rutas relativas |
 
 Todo es **gratis** en un repositorio **público**: GitHub Actions no cobra minutos en repositorios públicos y GitHub Pages es gratuito.
 

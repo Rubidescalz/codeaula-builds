@@ -50,9 +50,15 @@ case "$TIPO" in
     mkdir -p paquete
     unzip -q -o fuentes/paquete.zip -d paquete
     find paquete -type l -delete
-    INDEX="$(find paquete -name index.html -printf '%d %p\n' | sort -n | head -1 | cut -d' ' -f2-)"
-    [ -n "$INDEX" ] || { echo "El .zip no tiene un index.html (exporta tu juego para la web: Unity WebGL, Godot Web, etc.)"; exit 1; }
-    cp -r "$(dirname "$INDEX")"/. salida/
+    PKG="$(find paquete -name package.json -not -path '*/node_modules/*' -printf '%d %p\n' | sort -n | head -1 | cut -d' ' -f2-)"
+    if [ -n "$PKG" ]; then
+      # Código fuente de una app web (React, Vite, Next.js…): se instala y se construye aquí
+      bash "$RAIZ/scripts/web-node.sh" "$(dirname "$PKG")" "$RAIZ/salida"
+    else
+      INDEX="$(find paquete -name index.html -printf '%d %p\n' | sort -n | head -1 | cut -d' ' -f2-)"
+      [ -n "$INDEX" ] || { echo "El .zip no tiene un index.html (exporta tu juego para la web: Unity WebGL, Godot Web, etc.)"; exit 1; }
+      cp -r "$(dirname "$INDEX")"/. salida/
+    fi
     if find salida -name '*.br' | grep -q .; then
       echo "⚠️ El paquete usa archivos .br (compresión Brotli). En Unity usa Compression Format: Disabled o activa Decompression Fallback."
     fi

@@ -2,7 +2,8 @@
 const URL_ = (process.env.SUPABASE_URL || '').replace(/\/$/, '')
 const KEY = process.env.SUPABASE_SERVICE_KEY || ''
 if (!URL_ || !KEY) { console.error('Faltan los secretos SUPABASE_URL y SUPABASE_SERVICE_KEY'); process.exit(1) }
-const headers = { apikey: KEY, Authorization: `Bearer ${KEY}` }
+// Clave nueva (sb_secret_…): solo en "apikey". Clave antigua service_role (eyJ…): también en Authorization.
+const headers = KEY.startsWith('eyJ') ? { apikey: KEY, Authorization: `Bearer ${KEY}` } : { apikey: KEY }
 
 export async function getProject(id) {
   const r = await fetch(`${URL_}/rest/v1/projects?id=eq.${id}&select=id,language,code,files,bundle_path`, { headers })

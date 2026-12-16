@@ -22,6 +22,12 @@ async function esperarPublicacion() {
   return false
 }
 
+if (process.env.RESULTADO === 'cancelled') {
+  // Se canceló porque llegó una compilación más nueva del mismo proyecto: esa dará el resultado
+  console.log('↷ Compilación reemplazada por una más nueva; no se cambia el estado')
+  process.exit(0)
+}
+
 if (ok) {
   const listo = await esperarPublicacion()
   await setBuild(id, {

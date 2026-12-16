@@ -53,7 +53,7 @@ jobs:
     name: 2 · Compilar a WebAssembly
     needs: descargar
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     permissions:
       contents: read
     steps:
@@ -62,6 +62,11 @@ jobs:
         with:
           name: fuentes
           path: fuentes
+      - name: Instalar Node (apps web)
+        if: needs.descargar.outputs.tipo == 'paquete'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - name: Instalar Emscripten
         if: needs.descargar.outputs.tipo == 'cpp'
         uses: mymindstorm/setup-emsdk@v14
