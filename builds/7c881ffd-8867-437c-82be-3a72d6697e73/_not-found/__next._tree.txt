@@ -1,0 +1,5 @@
+:HL["./_next/static/chunks/3u87-vxmjmtxd.css","style"]
+:HL["https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap","style"]
+2:[["children",{"s":"__PAGE__","h":160}]]
+1:[["children",{"s":"./_not-found","h":96,"c":"$Q2"}]]
+0:{"b":"oeyguwZhOsKXUCnT6IlEa","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
